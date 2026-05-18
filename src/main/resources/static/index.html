@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Live Code Editor</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs/loader.min.js"></script>
+</head>
+<body>
+
+<input type="text" id="roomId" placeholder="Enter Room ID" />
+<button onclick="connect()">Join Room</button>
+
+<h2>Live Code Editor 🚀</h2>
+
+<select id="language" onchange="changeLanguage()">
+    <option value="java">Java</option>
+    <option value="javascript">JavaScript</option>
+    <option value="python">Python</option>
+</select>
+
+<br><br>
+
+<div id="editor" style="height: 500px; border: 1px solid #ccc;"></div>
+
+<br><br>
+
+<button onclick="runCode()">Run Code</button>
+
+<pre id="output"></pre>
+
+<script>
+let ws;
+let editor;
+
+// Load Monaco
+require.config({ paths: { vs: 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs' } });
+
+require(["vs/editor/editor.main"], function () {
+
+    editor = monaco.editor.create(document.getElementById("editor"), {
+        value: "// Start coding 🚀",
+        language: "java",
+        theme: "vs-dark",
+        automaticLayout: true
+    });
+
+    // Send updates
+    editor.onDidChangeModelContent(() => {
+        if (ws) {
+            ws.send(editor.getValue());
+        }
+    });
+});
+
+// Connect WebSocket
+function connect() {
+    const roomId = document.getElementById("roomId").value;
+
+    if (ws) ws.close();
+
+    ws = new WebSocket("ws://localhost:8080/ws/code?roomId=" + roomId);
+
+    ws.onmessage = function (event) {
+        if (editor && editor.getValue() !== event.data) {
+            editor.setValue(event.data);
+        }
+    };
+}
+
+// Change language
+function changeLanguage() {
+    const lang = document.getElementById("language").value;
+    monaco.editor.setModelLanguage(editor.getModel(), lang);
+}
+
+// Run code
+function runCode() {
+    fetch("/api/code/run", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            code: editor.getValue(),
+            language: document.getElementById("language").value
+        })
+    })
+    .then(res => res.text())
+    .then(data => {
+        document.getElementById("output").innerText = data;
+    });
+}
+</script>
+
+</body>
+</html>
